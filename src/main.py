@@ -98,6 +98,104 @@ def run_autotag_subcommand(args) -> None:
 # internet connection; page images leave your computer and AWS charges for every page. Use
 # **Create Layout Template JSON (Textract)** instead when you want to check or edit the detected
 # layout before tagging.
+# @KA:param input_pdf
+# @KA:desc PDF document to tag. It is only read, never changed. Password-protected PDFs are not
+# supported.
+# @KA:problem "Input and output file must be PDF documents." (error 13)
+# @KA:solution Use files with the `.pdf` extension for both input and output.
+# @KA:param output_pdf
+# @KA:desc Where the tagged PDF is saved. The folder must already exist; an existing file with
+# the same name is overwritten. The folder is checked before any page is sent to Amazon Textract.
+# @KA:problem "Output folder does not exist." (error 14)
+# @KA:solution Create the folder shown in the message or select another output file.
+# @KA:param aws_id
+# @KA:desc AWS Access Key ID of an AWS account (user) that is allowed to use Amazon Textract.
+# Required.
+# @KA:problem "Amazon credentials problem. Please check the provided credentials." (error 31)
+# @KA:solution The key ID or secret key is wrong, empty or disabled. Copy both keys again from
+# your AWS account.
+# @KA:param aws_secret
+# @KA:desc AWS Secret Access Key that belongs to the **AWS Access Key ID**. Required.
+# @KA:param aws_region
+# @KA:desc AWS region where Amazon Textract is called (default `us-east-1`). Pick a region
+# close to you or one required by your data policy.
+# @KA:problem "Could not connect to the specified Amazon endpoint." (error 33)
+# @KA:solution There is no internet connection or Amazon Textract is not available in the
+# selected region. Check the connection or select another region.
+# @KA:param zoom
+# @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
+# (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
+# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
+# @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
+# @KA:logic Pages are sent to Amazon Textract
+# @KA:desc Every page is sent as an image to Amazon Textract (layout and table analysis) in the
+# selected AWS region, one request per page, using your AWS keys. Pages leave your computer, an
+# internet connection is needed, and AWS charges for every page. The text that Amazon Textract
+# reads is used only to find regions on the page; the tags are created from the content of the
+# PDF itself, so scanned pages without a text layer need OCR first.
+# @KA:problem Amazon Textract processing failed. (error 30)
+# @KA:solution The log line above the error shows the message from Amazon. Check that the
+# region is selected and that Amazon Textract is enabled for your AWS account.
+# @KA:logic Opening the PDF
+# @KA:desc The PDF is opened before any page is sent to Amazon Textract, so problems with
+# the input file cost nothing.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 5" (error 24)
+# @KA:solution The input file does not exist. Check the path.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
+# @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
+# run the action again.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 34" (error 24)
+# @KA:solution The input PDF is password-protected. Remove the password and run the action
+# again.
+# @KA:logic Document without pages
+# @KA:desc A PDF without pages is saved unchanged as the output file; nothing is sent to
+# Amazon Textract.
+# @KA:logic Saving the tagged PDF
+# @KA:desc The tagged document is saved as the output file. The generated layout template
+# is not saved; use **Create Layout Template JSON (Textract)** to get it.
+# @KA:problem "Failed to save PDF document." (error 25)
+# @KA:solution The output file cannot be written, for example it is open in another
+# application or the folder is read-only. Close the file or select another output file.
+# @KA:logic Existing tags are replaced
+# @KA:desc The whole document is tagged from scratch: the old structure tree and all old tags
+# and artifact marks are removed first, nothing of them is kept.
+# @KA:problem "Failed to tag PDF document." (error 26)
+# @KA:solution PDFix SDK could not tag the document with the detected layout. Try
+# **Create Layout Template JSON (Textract)**, check the template in the template editor and
+# tag with **AutoTag (PDFix)**.
+# @KA:logic What is not done
+# @KA:desc The action only creates tags. It does not run OCR, add a description of images,
+# create heading levels, set the document title or language, or fix metadata, and it does not
+# validate the result. Run the matching actions afterwards and check the result with a PDF/UA
+# validation.
+# @KA:logic Page rendering
+# @KA:desc Each page is rendered into a JPG image with the selected **Rendering Zoom Level**.
+# @KA:problem "Failed to render PDF Page into image." (error 23)
+# @KA:solution The page cannot be drawn by PDFix SDK. Open and save the PDF again in a PDF editor
+# and run the action again.
+# @KA:logic How detected regions become tags
+# @KA:desc Regions found by Amazon Textract are converted to the layout template like this:
+# **Title** becomes `Title`; every **section header** becomes heading `H1` (Amazon Textract
+# gives no heading levels); **text** becomes `P`, or `Caption` when Amazon Textract marks it
+# as a table title; **lists** become `L` with one `LI` per item (bullets and numbers are not
+# detected separately); **tables** keep rows, columns, merged cells and column header cells;
+# **figures** become `Figure` with alternate text taken from the text Amazon Textract read
+# inside the image (no description of the image); **headers**, **footers** and **page
+# numbers** become artifacts, a footer that Amazon Textract marks as a table footnote becomes
+# `Note`. Other regions become `P`. When regions overlap by more than half, only the one with
+# the highest confidence is used. Reading order follows Amazon Textract.
+# @KA:logic Template comments
+# @KA:desc Each region in the template has a comment with its type and confidence (for
+# example "table 99%"); handwritten text is noted as "is handwritten". You can see them in
+# the template editor.
+# @KA:logic PDFix license
+# @KA:desc PDFix Desktop passes your PDFix license to the action automatically. Without a
+# license the action runs in trial mode.
+# @KA:problem The output PDF has watermarks or randomly redacted content.
+# @KA:solution Trial mode is active. Activate your PDFix license in PDFix Desktop and run the
+# action again.
+# @KA:problem "Failed to authorize PDFix SDK account." (error 22) or activation failed (error 21)
+# @KA:solution The PDFix license is not valid. Check the license in PDFix Desktop.
 def autotagging_pdf(
     aws_access_key_id: str,
     aws_secret_access_key: str,
@@ -121,25 +219,9 @@ def autotagging_pdf(
         output_path (str): Path to PDF document.
         zoom (float): Zoom level for rendering the page.
     """
-    # @KA:param zoom
-    # @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
-    # (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
-    # @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
-    # @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
     if zoom < 1.0 or zoom > 4.0:
         raise ArgumentZoomException()
 
-    # @KA:param input_pdf
-    # @KA:desc PDF document to tag. It is only read, never changed. Password-protected PDFs are not
-    # supported.
-    # @KA:problem "Input and output file must be PDF documents." (error 13)
-    # @KA:solution Use files with the `.pdf` extension for both input and output.
-    #
-    # @KA:param output_pdf
-    # @KA:desc Where the tagged PDF is saved. The folder must already exist; an existing file with
-    # the same name is overwritten. The folder is checked before any page is sent to Amazon Textract.
-    # @KA:problem "Output folder does not exist." (error 14)
-    # @KA:solution Create the folder shown in the message or select another output file.
     if input_path.lower().endswith(".pdf") and output_path.lower().endswith(".pdf"):
         output_folder: Path = Path(output_path).resolve().parent
         if not output_folder.is_dir():
@@ -176,6 +258,88 @@ def run_template_subcommand(args) -> None:
 # template remembers the PDFix SDK version it was made with, so **AutoTag (PDFix)** tags with the
 # same version later. Needs your own AWS account with Amazon Textract and an internet connection;
 # page images leave your computer and AWS charges for every page.
+# @KA:param input_pdf
+# @KA:desc PDF document to analyze. It is only read, never changed. Password-protected PDFs are
+# not supported.
+# @KA:problem "Input file must be PDF document and output file must be JSON." (error 12)
+# @KA:solution Use a `.pdf` input file and a `.json` output file.
+# @KA:param output_json
+# @KA:desc Where the layout template is saved. The folder must already exist; an existing file
+# with the same name is overwritten. The folder is checked before any page is sent to Amazon
+# Textract.
+# @KA:problem "Output folder does not exist." (error 14)
+# @KA:solution Create the folder shown in the message or select another output file.
+# @KA:param aws_id
+# @KA:desc AWS Access Key ID of an AWS account (user) that is allowed to use Amazon Textract.
+# Required.
+# @KA:problem "Amazon credentials problem. Please check the provided credentials." (error 31)
+# @KA:solution The key ID or secret key is wrong, empty or disabled. Copy both keys again from
+# your AWS account.
+# @KA:param aws_secret
+# @KA:desc AWS Secret Access Key that belongs to the **AWS Access Key ID**. Required.
+# @KA:param aws_region
+# @KA:desc AWS region where Amazon Textract is called (default `us-east-1`). Pick a region
+# close to you or one required by your data policy.
+# @KA:problem "Could not connect to the specified Amazon endpoint." (error 33)
+# @KA:solution There is no internet connection or Amazon Textract is not available in the
+# selected region. Check the connection or select another region.
+# @KA:param zoom
+# @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
+# (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
+# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
+# @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
+# @KA:logic Pages are sent to Amazon Textract
+# @KA:desc Every page is sent as an image to Amazon Textract (layout and table analysis) in the
+# selected AWS region, one request per page, using your AWS keys. Pages leave your computer, an
+# internet connection is needed, and AWS charges for every page. The text that Amazon Textract
+# reads is used only to find regions on the page; the tags are created from the content of the
+# PDF itself, so scanned pages without a text layer need OCR first.
+# @KA:problem Amazon Textract processing failed. (error 30)
+# @KA:solution The log line above the error shows the message from Amazon. Check that the
+# region is selected and that Amazon Textract is enabled for your AWS account.
+# @KA:logic Opening the PDF
+# @KA:desc The PDF is opened before any page is sent to Amazon Textract, so problems with
+# the input file cost nothing.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 5" (error 24)
+# @KA:solution The input file does not exist. Check the path.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
+# @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
+# run the action again.
+# @KA:problem "Failed to open PDF document." with "PDFix SDK error 34" (error 24)
+# @KA:solution The input PDF is password-protected. Remove the password and run the action
+# again.
+# @KA:logic Document without pages
+# @KA:desc A PDF without pages gets a template without page regions; nothing is sent to
+# Amazon Textract.
+# @KA:logic Saving the template
+# @KA:desc The template is saved as JSON. It contains one block of regions per page and the
+# PDFix SDK version used, and it can be opened in the PDFix Desktop template editor.
+# @KA:logic Page rendering
+# @KA:desc Each page is rendered into a JPG image with the selected **Rendering Zoom Level**.
+# @KA:problem "Failed to render PDF Page into image." (error 23)
+# @KA:solution The page cannot be drawn by PDFix SDK. Open and save the PDF again in a PDF editor
+# and run the action again.
+# @KA:logic How detected regions become tags
+# @KA:desc Regions found by Amazon Textract are converted to the layout template like this:
+# **Title** becomes `Title`; every **section header** becomes heading `H1` (Amazon Textract
+# gives no heading levels); **text** becomes `P`, or `Caption` when Amazon Textract marks it
+# as a table title; **lists** become `L` with one `LI` per item (bullets and numbers are not
+# detected separately); **tables** keep rows, columns, merged cells and column header cells;
+# **figures** become `Figure` with alternate text taken from the text Amazon Textract read
+# inside the image (no description of the image); **headers**, **footers** and **page
+# numbers** become artifacts, a footer that Amazon Textract marks as a table footnote becomes
+# `Note`. Other regions become `P`. When regions overlap by more than half, only the one with
+# the highest confidence is used. Reading order follows Amazon Textract.
+# @KA:logic Template comments
+# @KA:desc Each region in the template has a comment with its type and confidence (for
+# example "table 99%"); handwritten text is noted as "is handwritten". You can see them in
+# the template editor.
+# @KA:logic PDFix license
+# @KA:desc PDFix Desktop passes your PDFix license to the action automatically. Without a
+# license the action runs in trial mode. Trial mode adds watermarks only to saved PDFs, so the
+# page images sent to Amazon Textract and the template are the same as with a license.
+# @KA:problem "Failed to authorize PDFix SDK account." (error 22) or activation failed (error 21)
+# @KA:solution The PDFix license is not valid. Check the license in PDFix Desktop.
 def create_template_json(
     aws_access_key_id: str,
     aws_secret_access_key: str,
@@ -199,26 +363,9 @@ def create_template_json(
         output_path (str): Path to JSON file.
         zoom (float): Zoom level for rendering the page.
     """
-    # @KA:param zoom
-    # @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
-    # (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
-    # @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
-    # @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
     if zoom < 1.0 or zoom > 4.0:
         raise ArgumentZoomException()
 
-    # @KA:param input_pdf
-    # @KA:desc PDF document to analyze. It is only read, never changed. Password-protected PDFs are
-    # not supported.
-    # @KA:problem "Input file must be PDF document and output file must be JSON." (error 12)
-    # @KA:solution Use a `.pdf` input file and a `.json` output file.
-    #
-    # @KA:param output_json
-    # @KA:desc Where the layout template is saved. The folder must already exist; an existing file
-    # with the same name is overwritten. The folder is checked before any page is sent to Amazon
-    # Textract.
-    # @KA:problem "Output folder does not exist." (error 14)
-    # @KA:solution Create the folder shown in the message or select another output file.
     if input_path.lower().endswith(".pdf") and output_path.lower().endswith(".json"):
         output_folder: Path = Path(output_path).resolve().parent
         if not output_folder.is_dir():
