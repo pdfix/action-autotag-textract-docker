@@ -46,7 +46,7 @@ from page_renderer import render_page
 from template_json import TemplateJsonCreator
 from utils_sdk import authorize_sdk, json_to_raw_data
 
-logger: logging.Logger = get_logger(__name__)
+logger: logging.Logger = get_logger("app_logger")
 
 # from visualisation import VisualizeAmazonResults
 

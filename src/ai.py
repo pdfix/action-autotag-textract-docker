@@ -25,7 +25,7 @@ from exceptions import (
 )
 from logger import get_logger
 
-logger: logging.Logger = get_logger(__name__)
+logger: logging.Logger = get_logger("app_logger")
 
 
 def fix_generated_layouts_confidence(document: Document) -> None:

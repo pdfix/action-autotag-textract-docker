@@ -16,7 +16,7 @@ from textractor.entities.table_cell import TableCell
 
 from logger import get_logger
 
-logger: logging.Logger = get_logger(__name__)
+logger: logging.Logger = get_logger("app_logger")
 
 
 class ConvertDocumentToDictionary:

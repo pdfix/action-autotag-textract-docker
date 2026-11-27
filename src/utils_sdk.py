@@ -8,7 +8,7 @@ from pdfixsdk import Pdfix, PsAccountAuthorization, PsStandardAuthorization
 from exceptions import PdfixActivationException, PdfixAuthorizationException
 from logger import get_logger
 
-logger: logging.Logger = get_logger(__name__)
+logger: logging.Logger = get_logger("app_logger")
 
 
 def authorize_sdk(pdfix: Pdfix, license_name: Optional[str], license_key: Optional[str]) -> None:

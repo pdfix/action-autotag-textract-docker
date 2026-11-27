@@ -16,7 +16,7 @@ from textractor.entities.word import Word
 from logger import get_logger
 from process_bboxes import TextractPostProcessingBBoxes
 
-logger: logging.Logger = get_logger(__name__)
+logger: logging.Logger = get_logger("app_logger")
 
 
 class TemplateJsonCreator:
