@@ -24,9 +24,15 @@ from constants import (
     PROGRESS_FOURTH_STEP,
     PROGRESS_SECOND_STEP,
     PROGRESS_THIRD_STEP,
+    SDK_ERROR_INVALID_PASSWORD,
 )
 from convertor import ConvertDocumentToDictionary
-from exceptions import PdfixFailedToCreateTemplateException, PdfixFailedToOpenException, PdfixInitializeException
+from exceptions import (
+    PdfixFailedToCreateTemplateException,
+    PdfixFailedToOpenException,
+    PdfixInitializeException,
+    PdfPasswordException,
+)
 from page_renderer import render_page
 from template_json import TemplateJsonCreator
 from utils_sdk import authorize_sdk
@@ -43,6 +49,7 @@ class CreateTemplateJsonUsingAmazonTextract:
         input_path: str,
         output_path: str,
         zoom: float,
+        password: str = "",
     ) -> None:
         """
         Initialize class for tagging pdf(s).
@@ -56,6 +63,7 @@ class CreateTemplateJsonUsingAmazonTextract:
             input_path (str): Path to PDF document.
             output_path (str): Path where template JSON should be saved.
             zoom (float): Zoom level for rendering the page.
+            password (str): Password of the PDF document, empty when it has none.
         """
         self.aws_access_key_id = aws_access_key_id
         self.aws_secret_access_key = aws_secret_access_key
@@ -65,6 +73,7 @@ class CreateTemplateJsonUsingAmazonTextract:
         self.input_path_str = input_path
         self.output_path_str = output_path
         self.zoom = zoom
+        self.password: str = password
 
     def process_file(self) -> None:
         """
@@ -86,8 +95,10 @@ class CreateTemplateJsonUsingAmazonTextract:
             authorize_sdk(pdfix, self.license_name, self.license_key)
 
             # Open the document
-            doc: Optional[PdfDoc] = pdfix.OpenDoc(self.input_path_str, "")
+            doc: Optional[PdfDoc] = pdfix.OpenDoc(self.input_path_str, self.password)
             if doc is None:
+                if pdfix.GetErrorType() == SDK_ERROR_INVALID_PASSWORD:
+                    raise PdfPasswordException(pdfix, self.input_path_str)
                 raise PdfixFailedToOpenException(pdfix, self.input_path_str)
 
             # Process images of each page

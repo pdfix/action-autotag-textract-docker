@@ -55,6 +55,10 @@ def set_arguments(
                 parser.add_argument("--name", type=str, default="", nargs="?", help="PDFix license name.")
             case "output":
                 parser.add_argument("--output", "-o", type=str, required=required_output, help=output_help)
+            case "password":
+                parser.add_argument(
+                    "--password", type=str, default="", help="Password to open a password-protected PDF document."
+                )
             case "zoom":
                 parser.add_argument(
                     "--zoom", type=float, default=2.0, help="Zoom level for the PDF page rendering (default: 2.0)."
@@ -85,7 +89,15 @@ def get_pdfix_config(path: str) -> None:
 
 def run_autotag_subcommand(args) -> None:
     autotagging_pdf(
-        args.aws_id, args.aws_secret, args.aws_region, args.name, args.key, args.input, args.output, args.zoom
+        args.aws_id,
+        args.aws_secret,
+        args.aws_region,
+        args.name,
+        args.key,
+        args.input,
+        args.output,
+        args.zoom,
+        args.password,
     )
 
 
@@ -145,6 +157,9 @@ def check_zoom(zoom: float) -> None:
 # @KA:problem "Input file must be an existing PDF document." (error 13)
 # @KA:solution The file shown in the message was not found or does not have the `.pdf`
 # extension. Select an existing PDF file.
+# @KA:problem "PDF document is password-protected. Remove the password with another action first." (error 34)
+# @KA:solution The PDF needs a password to open. Remove the password with another action or in a PDF editor and run the
+# action again. From the command line, pass the password with `--password`.
 # @KA:param output_pdf
 # @KA:desc Where the tagged PDF is saved. The folder must already exist; an existing file with
 # the same name is overwritten. The folder is checked before any page is sent to Amazon Textract.
@@ -186,9 +201,6 @@ def check_zoom(zoom: float) -> None:
 # @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
 # @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
 # run the action again.
-# @KA:problem "Failed to open PDF document." with "PDFix SDK error 34" (error 24)
-# @KA:solution The input PDF is password-protected. Remove the password and run the action
-# again.
 # @KA:logic Document without pages
 # @KA:desc A PDF without pages is saved unchanged as the output file; nothing is sent to
 # Amazon Textract.
@@ -247,6 +259,7 @@ def autotagging_pdf(
     input_path: str,
     output_path: str,
     zoom: float,
+    password: str = "",
 ) -> None:
     """
     Autotagging PDF document with provided arguments
@@ -260,6 +273,7 @@ def autotagging_pdf(
         input_path (str): Path to PDF document.
         output_path (str): Path to PDF document.
         zoom (float): Zoom level for rendering the page.
+        password (str): Password of the PDF document, empty when it has none.
     """
     # Check order as in other actions: output extension, output folder, input, zoom, then license
     check_output_file(output_path, ".pdf", MESSAGE_ARG_OUTPUT_NOT_PDF)
@@ -275,13 +289,22 @@ def autotagging_pdf(
         input_path,
         output_path,
         zoom,
+        password,
     )
     autotag.process_file()
 
 
 def run_template_subcommand(args) -> None:
     create_template_json(
-        args.aws_id, args.aws_secret, args.aws_region, args.name, args.key, args.input, args.output, args.zoom
+        args.aws_id,
+        args.aws_secret,
+        args.aws_region,
+        args.name,
+        args.key,
+        args.input,
+        args.output,
+        args.zoom,
+        args.password,
     )
 
 
@@ -301,6 +324,9 @@ def run_template_subcommand(args) -> None:
 # @KA:problem "Input file must be an existing PDF document." (error 13)
 # @KA:solution The file shown in the message was not found or does not have the `.pdf`
 # extension. Select an existing PDF file.
+# @KA:problem "PDF document is password-protected. Remove the password with another action first." (error 34)
+# @KA:solution The PDF needs a password to open. Remove the password with another action or in a PDF editor and run the
+# action again. From the command line, pass the password with `--password`.
 # @KA:param output_json
 # @KA:desc Where the layout template is saved. The folder must already exist; an existing file
 # with the same name is overwritten. The folder is checked before any page is sent to Amazon
@@ -343,9 +369,6 @@ def run_template_subcommand(args) -> None:
 # @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
 # @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
 # run the action again.
-# @KA:problem "Failed to open PDF document." with "PDFix SDK error 34" (error 24)
-# @KA:solution The input PDF is password-protected. Remove the password and run the action
-# again.
 # @KA:logic Document without pages
 # @KA:desc A PDF without pages gets a template without page regions; nothing is sent to
 # Amazon Textract.
@@ -387,6 +410,7 @@ def create_template_json(
     input_path: str,
     output_path: str,
     zoom: float,
+    password: str = "",
 ) -> None:
     """
     Creating template json for PDF document using provided arguments
@@ -400,6 +424,7 @@ def create_template_json(
         input_path (str): Path to PDF document.
         output_path (str): Path to JSON file.
         zoom (float): Zoom level for rendering the page.
+        password (str): Password of the PDF document, empty when it has none.
     """
     # Check order as in other actions: output extension, output folder, input, zoom, then license
     check_output_file(output_path, ".json", MESSAGE_ARG_OUTPUT_NOT_JSON)
@@ -415,6 +440,7 @@ def create_template_json(
         input_path,
         output_path,
         zoom,
+        password,
     )
     template_creator.process_file()
 
@@ -446,7 +472,7 @@ def main() -> None:
     )
     set_arguments(
         autotag_subparser,
-        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "zoom"],
+        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "password", "zoom"],
         True,
         "The output PDF file.",
     )
@@ -459,7 +485,7 @@ def main() -> None:
     )
     set_arguments(
         template_subparser,
-        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "zoom"],
+        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "password", "zoom"],
         True,
         "The output JSON file.",
     )

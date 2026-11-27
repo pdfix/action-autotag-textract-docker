@@ -19,6 +19,7 @@ EC_AT_GENERAL: int = 30
 EC_AT_CREDENTIALS_PROBLEM: int = 31
 EC_AT_REGION_PROBLEM: int = 32
 EC_AT_ENDPOINT_CONNECTION_ERROR: int = 33
+EC_PDF_PASSWORD: int = 34
 
 MESSAGE_ARG_GENERAL: str = "Failed to parse arguments. Please check the usage and try again."
 # Message of the output extension error depends on the command
@@ -41,6 +42,7 @@ MESSAGE_AT_GENERAL: str = "Amazon Textract processing failed."
 MESSAGE_AT_CREDENTIALS_PROBLEM: str = "Amazon credentials problem. Please check the provided credentials."
 MESSAGE_AT_REGION_PROBLEM: str = "Amazon region problem. Please check the provided region."
 MESSAGE_AT_ENDPOINT_CONNECTION_ERROR: str = "Could not connect to the specified Amazon endpoint."
+MESSAGE_PDF_PASSWORD: str = "PDF document is password-protected. Remove the password with another action first."
 
 
 class ExpectedException(BaseException):
@@ -160,3 +162,8 @@ class AmazonTextractRegionException(AmazonTextractException):
 class AmazonTextractEndpointUnreachableException(AmazonTextractException):
     def __init__(self) -> None:
         super().__init__(MESSAGE_AT_ENDPOINT_CONNECTION_ERROR, EC_AT_ENDPOINT_CONNECTION_ERROR)
+
+
+class PdfPasswordException(PdfixException):
+    def __init__(self, pdfix: Pdfix, pdf_path: str = "") -> None:
+        super().__init__(pdfix, EC_PDF_PASSWORD, f"{MESSAGE_PDF_PASSWORD} {pdf_path}")

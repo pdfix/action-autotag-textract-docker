@@ -33,6 +33,7 @@ from constants import (
     PROGRESS_FOURTH_STEP,
     PROGRESS_SECOND_STEP,
     PROGRESS_THIRD_STEP,
+    SDK_ERROR_INVALID_PASSWORD,
 )
 from convertor import ConvertDocumentToDictionary
 from exceptions import (
@@ -40,6 +41,7 @@ from exceptions import (
     PdfixFailedToSaveException,
     PdfixFailedToTagException,
     PdfixInitializeException,
+    PdfPasswordException,
 )
 from logger import get_logger
 from page_renderer import render_page
@@ -66,6 +68,7 @@ class AutotagUsingAmazonTextractRecognition:
         input_path: str,
         output_path: str,
         zoom: float,
+        password: str = "",
     ) -> None:
         """
         Initialize class for tagging pdf.
@@ -79,6 +82,7 @@ class AutotagUsingAmazonTextractRecognition:
             input_path (str): Path to PDF document.
             output_path (str): Path where tagged PDF should be saved.
             zoom (float): Zoom level for rendering the page.
+            password (str): Password of the PDF document, empty when it has none.
         """
         self.aws_access_key_id = aws_access_key_id
         self.aws_secret_access_key = aws_secret_access_key
@@ -88,6 +92,7 @@ class AutotagUsingAmazonTextractRecognition:
         self.input_path_str = input_path
         self.output_path_str = output_path
         self.zoom = zoom
+        self.password: str = password
 
     def process_file(self) -> None:
         """
@@ -109,8 +114,10 @@ class AutotagUsingAmazonTextractRecognition:
             authorize_sdk(pdfix, self.license_name, self.license_key)
 
             # Open the document
-            doc: Optional[PdfDoc] = pdfix.OpenDoc(self.input_path_str, "")
+            doc: Optional[PdfDoc] = pdfix.OpenDoc(self.input_path_str, self.password)
             if doc is None:
+                if pdfix.GetErrorType() == SDK_ERROR_INVALID_PASSWORD:
+                    raise PdfPasswordException(pdfix, self.input_path_str)
                 raise PdfixFailedToOpenException(pdfix, self.input_path_str)
 
             # Process each page
