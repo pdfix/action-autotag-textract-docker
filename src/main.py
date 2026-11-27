@@ -13,8 +13,10 @@ from create_template import CreateTemplateJsonUsingAmazonTextract
 from exceptions import (
     EC_ARG_GENERAL,
     MESSAGE_ARG_GENERAL,
-    ArgumentInputPdfOutputJsonException,
-    ArgumentInputPdfOutputPdfException,
+    MESSAGE_ARG_OUTPUT_NOT_JSON,
+    MESSAGE_ARG_OUTPUT_NOT_PDF,
+    ArgumentInputNotPdfException,
+    ArgumentOutputExtensionException,
     ArgumentOutputFolderNotExistsException,
     ArgumentZoomException,
     ExpectedException,
@@ -87,6 +89,45 @@ def run_autotag_subcommand(args) -> None:
     )
 
 
+def check_output_file(output_path: str, extension: str, message: str) -> None:
+    """
+    Check the output file extension and that its folder exists before any processing.
+
+    Args:
+        output_path (str): Path to the output file.
+        extension (str): Allowed lowercase extension, for example ".pdf".
+        message (str): Error message when the extension is not allowed.
+    """
+    if Path(output_path).suffix.lower() != extension:
+        raise ArgumentOutputExtensionException(message)
+    output_folder: Path = Path(output_path).resolve().parent
+    if not output_folder.is_dir():
+        raise ArgumentOutputFolderNotExistsException(output_folder.as_posix())
+
+
+def check_input_pdf(input_path: str) -> None:
+    """
+    Check that the input is an existing PDF file.
+
+    Args:
+        input_path (str): Path to the input PDF file.
+    """
+    path: Path = Path(input_path)
+    if path.suffix.lower() != ".pdf" or not path.is_file():
+        raise ArgumentInputNotPdfException(input_path)
+
+
+def check_zoom(zoom: float) -> None:
+    """
+    Check the zoom level for rendering pages.
+
+    Args:
+        zoom (float): Zoom level from 1.0 to 4.0.
+    """
+    if zoom < 1.0 or zoom > 4.0:
+        raise ArgumentZoomException()
+
+
 # @KA:action pdfix_autotag_textract
 # @KA:desc Automatically tags the whole PDF using layout recognition by Amazon Textract. Every page
 # is rendered as an image and sent to Amazon Textract, which finds titles, headings, paragraphs,
@@ -101,12 +142,15 @@ def run_autotag_subcommand(args) -> None:
 # @KA:param input_pdf
 # @KA:desc PDF document to tag. It is only read, never changed. Password-protected PDFs are not
 # supported.
-# @KA:problem "Input and output file must be PDF documents." (error 13)
-# @KA:solution Use files with the `.pdf` extension for both input and output.
+# @KA:problem "Input file must be an existing PDF document." (error 13)
+# @KA:solution The file shown in the message was not found or does not have the `.pdf`
+# extension. Select an existing PDF file.
 # @KA:param output_pdf
 # @KA:desc Where the tagged PDF is saved. The folder must already exist; an existing file with
 # the same name is overwritten. The folder is checked before any page is sent to Amazon Textract.
-# @KA:problem "Output folder does not exist." (error 14)
+# @KA:problem "Output file must be PDF document." (error 11)
+# @KA:solution Select an output file with the `.pdf` extension.
+# @KA:problem "Output folder does not exist." (error 12)
 # @KA:solution Create the folder shown in the message or select another output file.
 # @KA:param aws_id
 # @KA:desc AWS Access Key ID of an AWS account (user) that is allowed to use Amazon Textract.
@@ -125,7 +169,7 @@ def run_autotag_subcommand(args) -> None:
 # @KA:param zoom
 # @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
 # (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
-# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
+# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 14)
 # @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
 # @KA:logic Pages are sent to Amazon Textract
 # @KA:desc Every page is sent as an image to Amazon Textract (layout and table analysis) in the
@@ -139,8 +183,6 @@ def run_autotag_subcommand(args) -> None:
 # @KA:logic Opening the PDF
 # @KA:desc The PDF is opened before any page is sent to Amazon Textract, so problems with
 # the input file cost nothing.
-# @KA:problem "Failed to open PDF document." with "PDFix SDK error 5" (error 24)
-# @KA:solution The input file does not exist. Check the path.
 # @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
 # @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
 # run the action again.
@@ -170,7 +212,7 @@ def run_autotag_subcommand(args) -> None:
 # validation.
 # @KA:logic Page rendering
 # @KA:desc Each page is rendered into a JPG image with the selected **Rendering Zoom Level**.
-# @KA:problem "Failed to render PDF Page into image." (error 23)
+# @KA:problem "Failed to render PDF page into image." (error 23)
 # @KA:solution The page cannot be drawn by PDFix SDK. Open and save the PDF again in a PDF editor
 # and run the action again.
 # @KA:logic How detected regions become tags
@@ -219,27 +261,22 @@ def autotagging_pdf(
         output_path (str): Path to PDF document.
         zoom (float): Zoom level for rendering the page.
     """
-    if zoom < 1.0 or zoom > 4.0:
-        raise ArgumentZoomException()
+    # Check order as in other actions: output extension, output folder, input, zoom, then license
+    check_output_file(output_path, ".pdf", MESSAGE_ARG_OUTPUT_NOT_PDF)
+    check_input_pdf(input_path)
+    check_zoom(zoom)
 
-    if input_path.lower().endswith(".pdf") and output_path.lower().endswith(".pdf"):
-        output_folder: Path = Path(output_path).resolve().parent
-        if not output_folder.is_dir():
-            raise ArgumentOutputFolderNotExistsException(output_folder.as_posix())
-
-        autotag = AutotagUsingAmazonTextractRecognition(
-            aws_access_key_id,
-            aws_secret_access_key,
-            aws_region,
-            license_name,
-            license_key,
-            input_path,
-            output_path,
-            zoom,
-        )
-        autotag.process_file()
-    else:
-        raise ArgumentInputPdfOutputPdfException()
+    autotag = AutotagUsingAmazonTextractRecognition(
+        aws_access_key_id,
+        aws_secret_access_key,
+        aws_region,
+        license_name,
+        license_key,
+        input_path,
+        output_path,
+        zoom,
+    )
+    autotag.process_file()
 
 
 def run_template_subcommand(args) -> None:
@@ -261,13 +298,16 @@ def run_template_subcommand(args) -> None:
 # @KA:param input_pdf
 # @KA:desc PDF document to analyze. It is only read, never changed. Password-protected PDFs are
 # not supported.
-# @KA:problem "Input file must be PDF document and output file must be JSON." (error 12)
-# @KA:solution Use a `.pdf` input file and a `.json` output file.
+# @KA:problem "Input file must be an existing PDF document." (error 13)
+# @KA:solution The file shown in the message was not found or does not have the `.pdf`
+# extension. Select an existing PDF file.
 # @KA:param output_json
 # @KA:desc Where the layout template is saved. The folder must already exist; an existing file
 # with the same name is overwritten. The folder is checked before any page is sent to Amazon
 # Textract.
-# @KA:problem "Output folder does not exist." (error 14)
+# @KA:problem "Output file must be JSON file." (error 11)
+# @KA:solution Select an output file with the `.json` extension.
+# @KA:problem "Output folder does not exist." (error 12)
 # @KA:solution Create the folder shown in the message or select another output file.
 # @KA:param aws_id
 # @KA:desc AWS Access Key ID of an AWS account (user) that is allowed to use Amazon Textract.
@@ -286,7 +326,7 @@ def run_template_subcommand(args) -> None:
 # @KA:param zoom
 # @KA:desc Zoom used to render each page into the image sent to Amazon Textract, from 1.0 to 4.0
 # (default 2.0, about 144 DPI). Higher zoom helps with small text but makes processing slower.
-# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 11)
+# @KA:problem "Zoom level must be between 1.0 and 4.0." (error 14)
 # @KA:solution Set **Rendering Zoom Level** to a value from 1.0 to 4.0.
 # @KA:logic Pages are sent to Amazon Textract
 # @KA:desc Every page is sent as an image to Amazon Textract (layout and table analysis) in the
@@ -300,8 +340,6 @@ def run_template_subcommand(args) -> None:
 # @KA:logic Opening the PDF
 # @KA:desc The PDF is opened before any page is sent to Amazon Textract, so problems with
 # the input file cost nothing.
-# @KA:problem "Failed to open PDF document." with "PDFix SDK error 5" (error 24)
-# @KA:solution The input file does not exist. Check the path.
 # @KA:problem "Failed to open PDF document." with "PDFix SDK error 30" (error 24)
 # @KA:solution The input file is not a valid PDF. Open and save it again in a PDF editor and
 # run the action again.
@@ -316,7 +354,7 @@ def run_template_subcommand(args) -> None:
 # PDFix SDK version used, and it can be opened in the PDFix Desktop template editor.
 # @KA:logic Page rendering
 # @KA:desc Each page is rendered into a JPG image with the selected **Rendering Zoom Level**.
-# @KA:problem "Failed to render PDF Page into image." (error 23)
+# @KA:problem "Failed to render PDF page into image." (error 23)
 # @KA:solution The page cannot be drawn by PDFix SDK. Open and save the PDF again in a PDF editor
 # and run the action again.
 # @KA:logic How detected regions become tags
@@ -363,27 +401,22 @@ def create_template_json(
         output_path (str): Path to JSON file.
         zoom (float): Zoom level for rendering the page.
     """
-    if zoom < 1.0 or zoom > 4.0:
-        raise ArgumentZoomException()
+    # Check order as in other actions: output extension, output folder, input, zoom, then license
+    check_output_file(output_path, ".json", MESSAGE_ARG_OUTPUT_NOT_JSON)
+    check_input_pdf(input_path)
+    check_zoom(zoom)
 
-    if input_path.lower().endswith(".pdf") and output_path.lower().endswith(".json"):
-        output_folder: Path = Path(output_path).resolve().parent
-        if not output_folder.is_dir():
-            raise ArgumentOutputFolderNotExistsException(output_folder.as_posix())
-
-        template_creator = CreateTemplateJsonUsingAmazonTextract(
-            aws_access_key_id,
-            aws_secret_access_key,
-            aws_region,
-            license_name,
-            license_key,
-            input_path,
-            output_path,
-            zoom,
-        )
-        template_creator.process_file()
-    else:
-        raise ArgumentInputPdfOutputJsonException()
+    template_creator = CreateTemplateJsonUsingAmazonTextract(
+        aws_access_key_id,
+        aws_secret_access_key,
+        aws_region,
+        license_name,
+        license_key,
+        input_path,
+        output_path,
+        zoom,
+    )
+    template_creator.process_file()
 
 
 def main() -> None:
