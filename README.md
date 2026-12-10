@@ -68,7 +68,7 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 | `aws_id` | yes | String | AWS Access Key ID |
 | `aws_secret` | yes | String | AWS Secret Access Key |
 | `aws_region` | yes | String (AWS region code, e.g. `us-east-1`) | AWS region |
-| `zoom` | no | Number or text, range **1.0–4.0** (default **2.0**) | Page render zoom |
+| `zoom` | yes | Number or text, range **1.0–4.0** (Desktop default **2.0**) | Page render zoom |
 
 ```json
 [
@@ -84,7 +84,7 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 - Every page is rendered at `zoom` and sent to Amazon Textract (layout and tables, one paid request per page) with your AWS keys; the regions are converted into a PDFix layout template.
 - `tag` removes the existing tags and tags the PDF from that template; `template` saves the template JSON (without a PDFix license on purpose, trial mode does not change the template).
 - Section headers become `H1` (Textract gives no levels), table header cells `TH`, figures with text get it as alternate text.
-- **Checks before processing:** params file (15), output extension (11) and folder (12), input (13), zoom (14), then the PDFix license and opening the PDF (password 34), all before any page is sent to Amazon.
+- **Checks before processing:** params file and values (15), zoom (14), output extension (11) and folder (12), input (13), then the PDFix license and opening the PDF (password 34), all before any page is sent to Amazon.
 
 ## Exit codes
 

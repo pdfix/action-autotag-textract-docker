@@ -3,7 +3,6 @@ import logging
 import sys
 import threading
 import time
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -28,10 +27,6 @@ from logger import get_logger
 from params_parser import ParamsParser
 
 logger: logging.Logger = get_logger("app_logger")
-
-# Params that must be in the --params file; zoom is optional
-REQUIRED_PARAMS: list[str] = ["aws_id", "aws_secret", "aws_region"]
-DEFAULT_ZOOM: float = 2.0
 
 
 def set_arguments(
@@ -61,7 +56,7 @@ def set_arguments(
                     "--params",
                     type=str,
                     required=True,
-                    help="Path to JSON file with parameters: aws_id, aws_secret, aws_region and zoom (default 2.0).",
+                    help="Path to JSON file with parameters: aws_id, aws_secret, aws_region and zoom.",
                 )
             case "password":
                 parser.add_argument(
@@ -91,52 +86,45 @@ def get_pdfix_config(path: str) -> None:
                 out.write(file.read())
 
 
-@dataclass
-class TextractParams:
-    aws_id: str
-    aws_secret: str
-    aws_region: str
-    zoom: float
-
-
-def read_params(params_path: str) -> TextractParams:
+def read_params(params_path: str) -> dict[str, Any]:
     """
-    Read Amazon credentials, region and zoom from the params JSON file.
+    Read the params JSON file into a dictionary of param name and value.
 
     Args:
-        params_path (str): Path to params JSON file (array of objects with name and value).
+        params_path (str): Path to params JSON file.
 
     Returns:
-        Parameters for Amazon Textract and page rendering.
+        Param values by name.
     """
-    params_parser = ParamsParser(params_path, REQUIRED_PARAMS)
+    params_parser = ParamsParser(params_path, [])
     params_parser.parse()
-    params: dict[str, Any] = params_parser.params
-    for name in REQUIRED_PARAMS:
-        if not isinstance(params[name], str):
-            raise ArgumentParamsException(f"Parameter '{name}' must be a string.")
-    zoom_value: Any = params.get("zoom", DEFAULT_ZOOM)
+    return params_parser.params
+
+
+def parse_aws(params: dict[str, Any]) -> tuple[str, str, str]:
+    """
+    Amazon credentials and region from params.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        AWS Access Key ID, AWS Secret Access Key and AWS region.
+    """
     try:
-        # PDFix Desktop writes the float value as text, for example "2.0"
-        zoom: float = float(zoom_value)
-    except (TypeError, ValueError):
-        raise ArgumentParamsException(f"Parameter 'zoom' must be a number, not '{zoom_value}'.")
-    return TextractParams(params["aws_id"], params["aws_secret"], params["aws_region"], zoom)
+        aws_id: str = str(params["aws_id"])
+        aws_secret: str = str(params["aws_secret"])
+        aws_region: str = str(params["aws_region"])
+    except KeyError as e:
+        raise ArgumentParamsException(f"Missing parameter {e}.")
+    return aws_id, aws_secret, aws_region
 
 
 def run_autotag_subcommand(args) -> None:
-    params: TextractParams = read_params(args.params)
-    autotagging_pdf(
-        params.aws_id,
-        params.aws_secret,
-        params.aws_region,
-        args.name,
-        args.key,
-        args.input,
-        args.output,
-        params.zoom,
-        args.password,
-    )
+    params: dict[str, Any] = read_params(args.params)
+    aws_id, aws_secret, aws_region = parse_aws(params)
+    zoom: float = check_zoom(params)
+    autotagging_pdf(aws_id, aws_secret, aws_region, args.name, args.key, args.input, args.output, zoom, args.password)
 
 
 def check_output_file(output_path: str, extension: str, message: str) -> None:
@@ -167,15 +155,26 @@ def check_input_pdf(input_path: str) -> None:
         raise ArgumentInputNotPdfException(input_path)
 
 
-def check_zoom(zoom: float) -> None:
+def check_zoom(params: dict[str, Any]) -> float:
     """
-    Check the zoom level for rendering pages.
+    Zoom level for rendering pages from params.
 
     Args:
-        zoom (float): Zoom level from 1.0 to 4.0.
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        Zoom level from 1.0 to 4.0.
     """
+    try:
+        # PDFix Desktop writes the value as text ("2.0") or as number when the user changes it
+        zoom: float = float(params["zoom"])
+    except KeyError:
+        raise ArgumentParamsException("Missing parameter 'zoom'.")
+    except (TypeError, ValueError):
+        raise ArgumentParamsException(f"Parameter 'zoom' must be a number, not '{params['zoom']}'.")
     if zoom < 1.0 or zoom > 4.0:
         raise ArgumentZoomException()
+    return zoom
 
 
 # @KA:action pdfix_autotag_textract
@@ -313,10 +312,9 @@ def autotagging_pdf(
         zoom (float): Zoom level for rendering the page.
         password (str): Password of the PDF document, empty when it has none.
     """
-    # Check order as in other actions: output extension, output folder, input, zoom, then license
+    # Check order as in other actions: output extension, output folder, input, then license (params before)
     check_output_file(output_path, ".pdf", MESSAGE_ARG_OUTPUT_NOT_PDF)
     check_input_pdf(input_path)
-    check_zoom(zoom)
 
     autotag = AutotagUsingAmazonTextractRecognition(
         aws_access_key_id,
@@ -333,17 +331,11 @@ def autotagging_pdf(
 
 
 def run_template_subcommand(args) -> None:
-    params: TextractParams = read_params(args.params)
+    params: dict[str, Any] = read_params(args.params)
+    aws_id, aws_secret, aws_region = parse_aws(params)
+    zoom: float = check_zoom(params)
     create_template_json(
-        params.aws_id,
-        params.aws_secret,
-        params.aws_region,
-        args.name,
-        args.key,
-        args.input,
-        args.output,
-        params.zoom,
-        args.password,
+        aws_id, aws_secret, aws_region, args.name, args.key, args.input, args.output, zoom, args.password
     )
 
 
@@ -465,10 +457,9 @@ def create_template_json(
         zoom (float): Zoom level for rendering the page.
         password (str): Password of the PDF document, empty when it has none.
     """
-    # Check order as in other actions: output extension, output folder, input, zoom, then license
+    # Check order as in other actions: output extension, output folder, input, then license (params before)
     check_output_file(output_path, ".json", MESSAGE_ARG_OUTPUT_NOT_JSON)
     check_input_pdf(input_path)
-    check_zoom(zoom)
 
     template_creator = CreateTemplateJsonUsingAmazonTextract(
         aws_access_key_id,
