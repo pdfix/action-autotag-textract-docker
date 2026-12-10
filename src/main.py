@@ -3,9 +3,10 @@ import logging
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from autotag import AutotagUsingAmazonTextractRecognition
 from constants import CONFIG_FILE
@@ -18,13 +19,19 @@ from exceptions import (
     ArgumentInputNotPdfException,
     ArgumentOutputExtensionException,
     ArgumentOutputFolderNotExistsException,
+    ArgumentParamsException,
     ArgumentZoomException,
     ExpectedException,
 )
 from image_update import DockerImageContainerUpdateChecker
 from logger import get_logger
+from params_parser import ParamsParser
 
 logger: logging.Logger = get_logger("app_logger")
+
+# Params that must be in the --params file; zoom is optional
+REQUIRED_PARAMS: list[str] = ["aws_id", "aws_secret", "aws_region"]
+DEFAULT_ZOOM: float = 2.0
 
 
 def set_arguments(
@@ -41,12 +48,6 @@ def set_arguments(
     """
     for name in names:
         match name:
-            case "aws-id":
-                parser.add_argument("--aws_id", type=str, required=True, help="AWS Access Key ID.")
-            case "aws-secret":
-                parser.add_argument("--aws_secret", type=str, required=True, help="AWS Secret Access Key.")
-            case "aws-region":
-                parser.add_argument("--aws_region", type=str, required=True, help="AWS Region.")
             case "input":
                 parser.add_argument("--input", "-i", type=str, required=True, help="The input PDF file.")
             case "key":
@@ -55,13 +56,16 @@ def set_arguments(
                 parser.add_argument("--name", type=str, default="", nargs="?", help="PDFix license name.")
             case "output":
                 parser.add_argument("--output", "-o", type=str, required=required_output, help=output_help)
+            case "params":
+                parser.add_argument(
+                    "--params",
+                    type=str,
+                    required=True,
+                    help="Path to JSON file with parameters: aws_id, aws_secret, aws_region and zoom (default 2.0).",
+                )
             case "password":
                 parser.add_argument(
                     "--password", type=str, default="", help="Password to open a password-protected PDF document."
-                )
-            case "zoom":
-                parser.add_argument(
-                    "--zoom", type=float, default=2.0, help="Zoom level for the PDF page rendering (default: 2.0)."
                 )
 
 
@@ -87,16 +91,50 @@ def get_pdfix_config(path: str) -> None:
                 out.write(file.read())
 
 
+@dataclass
+class TextractParams:
+    aws_id: str
+    aws_secret: str
+    aws_region: str
+    zoom: float
+
+
+def read_params(params_path: str) -> TextractParams:
+    """
+    Read Amazon credentials, region and zoom from the params JSON file.
+
+    Args:
+        params_path (str): Path to params JSON file (array of objects with name and value).
+
+    Returns:
+        Parameters for Amazon Textract and page rendering.
+    """
+    params_parser = ParamsParser(params_path, REQUIRED_PARAMS)
+    params_parser.parse()
+    params: dict[str, Any] = params_parser.params
+    for name in REQUIRED_PARAMS:
+        if not isinstance(params[name], str):
+            raise ArgumentParamsException(f"Parameter '{name}' must be a string.")
+    zoom_value: Any = params.get("zoom", DEFAULT_ZOOM)
+    try:
+        # PDFix Desktop writes the float value as text, for example "2.0"
+        zoom: float = float(zoom_value)
+    except (TypeError, ValueError):
+        raise ArgumentParamsException(f"Parameter 'zoom' must be a number, not '{zoom_value}'.")
+    return TextractParams(params["aws_id"], params["aws_secret"], params["aws_region"], zoom)
+
+
 def run_autotag_subcommand(args) -> None:
+    params: TextractParams = read_params(args.params)
     autotagging_pdf(
-        args.aws_id,
-        args.aws_secret,
-        args.aws_region,
+        params.aws_id,
+        params.aws_secret,
+        params.aws_region,
         args.name,
         args.key,
         args.input,
         args.output,
-        args.zoom,
+        params.zoom,
         args.password,
     )
 
@@ -295,15 +333,16 @@ def autotagging_pdf(
 
 
 def run_template_subcommand(args) -> None:
+    params: TextractParams = read_params(args.params)
     create_template_json(
-        args.aws_id,
-        args.aws_secret,
-        args.aws_region,
+        params.aws_id,
+        params.aws_secret,
+        params.aws_region,
         args.name,
         args.key,
         args.input,
         args.output,
-        args.zoom,
+        params.zoom,
         args.password,
     )
 
@@ -472,7 +511,7 @@ def main() -> None:
     )
     set_arguments(
         autotag_subparser,
-        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "password", "zoom"],
+        ["name", "key", "input", "output", "password", "params"],
         True,
         "The output PDF file.",
     )
@@ -485,7 +524,7 @@ def main() -> None:
     )
     set_arguments(
         template_subparser,
-        ["aws-id", "aws-secret", "aws-region", "name", "key", "input", "output", "password", "zoom"],
+        ["name", "key", "input", "output", "password", "params"],
         True,
         "The output JSON file.",
     )

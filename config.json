@@ -14,7 +14,7 @@
                 "name": "pdfix/autotag-textract",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/autotag-textract:latest tag --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --aws_id \"${aws_id}\" --aws_secret \"${aws_secret}\" --aws_region \"${aws_region}\" --zoom \"${zoom}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/autotag-textract:latest tag --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_pdf}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_pdf",
@@ -31,7 +31,9 @@
                     "type": "file_path",
                     "ext": "pdf",
                     "value": ""
-                },
+                }
+            ],
+            "params": [
                 {
                     "title": "AWS Access Key ID",
                     "name": "aws_id",
@@ -116,6 +118,7 @@
                 "12": "Output folder does not exist.",
                 "13": "Input file must be an existing PDF document.",
                 "14": "Zoom level must be between 1.0 and 4.0.",
+                "15": "Missing or invalid parameters.",
                 "20": "Failed to initialize PDFix SDK.",
                 "21": "Failed to activate PDFix SDK account.",
                 "22": "Failed to authorize PDFix SDK account.",
@@ -145,7 +148,7 @@
                 "name": "pdfix/autotag-textract",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/autotag-textract:latest template -i \"/data/${input_pdf}\" -o \"/data/${output_json}\" --aws_id \"${aws_id}\" --aws_secret \"${aws_secret}\" --aws_region \"${aws_region}\" --zoom \"${zoom}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/autotag-textract:latest template -i \"/data/${input_pdf}\" -o \"/data/${output_json}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_pdf",
@@ -162,7 +165,9 @@
                     "type": "file_path",
                     "ext": "json",
                     "value": ""
-                },
+                }
+            ],
+            "params": [
                 {
                     "title": "AWS Access Key ID",
                     "name": "aws_id",
@@ -247,6 +252,7 @@
                 "12": "Output folder does not exist.",
                 "13": "Input file must be an existing PDF document.",
                 "14": "Zoom level must be between 1.0 and 4.0.",
+                "15": "Missing or invalid parameters.",
                 "20": "Failed to initialize PDFix SDK.",
                 "21": "Failed to activate PDFix SDK account.",
                 "22": "Failed to authorize PDFix SDK account.",

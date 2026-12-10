@@ -9,6 +9,7 @@ A Docker image that automatically tags a PDF or creates a layout template JSON u
   - [Usage](#usage)
   - [Commands](#commands)
   - [Arguments](#arguments)
+    - [Params JSON](#params-json)
   - [How it works](#how-it-works)
   - [Exit codes](#exit-codes)
   - [Examples](#examples)
@@ -38,12 +39,9 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 
 | Option | Required | Type / expected value | Description |
 |---|:---:|---|---|
-| `--aws_id` | yes | String (AWS Access Key ID) | AWS Access Key ID |
-| `--aws_secret` | yes | String (AWS Secret Access Key) | AWS Secret Access Key |
-| `--aws_region` | yes | String (AWS region code, e.g. `us-east-1`) | AWS region |
+| `--params` | yes | Path to a `.json` file | AWS keys, region and zoom (see [Params JSON](#params-json)) |
 | `--name` | no | String (PDFix account license name) | PDFix license name |
 | `--key` | no | String (PDFix account license key) | PDFix license key |
-| `--zoom` | no | Float, range **1.0–4.0** (default **2.0**) | Page render zoom |
 
 ### `tag`
 
@@ -61,12 +59,32 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 | `--output`, `-o` | yes | Path ending in `.json` | Output JSON layout template |
 | `--password` | no | String (default: empty) | Password to open a password-protected PDF |
 
+### Params JSON
+
+`--params` is a JSON array of parameter objects with at least `name` and `value`, as PDFix Desktop writes it:
+
+| Name | Required | Value | Description |
+|---|:---:|---|---|
+| `aws_id` | yes | String | AWS Access Key ID |
+| `aws_secret` | yes | String | AWS Secret Access Key |
+| `aws_region` | yes | String (AWS region code, e.g. `us-east-1`) | AWS region |
+| `zoom` | no | Number or text, range **1.0–4.0** (default **2.0**) | Page render zoom |
+
+```json
+[
+    {"name": "aws_id", "value": "<AWS Access Key ID>"},
+    {"name": "aws_secret", "value": "<AWS Secret Access Key>"},
+    {"name": "aws_region", "value": "us-east-1"},
+    {"name": "zoom", "value": "2.0"}
+]
+```
+
 ## How it works
 
-- Every page is rendered at `--zoom` and sent to Amazon Textract (layout and tables, one paid request per page) with your AWS keys; the regions are converted into a PDFix layout template.
+- Every page is rendered at `zoom` and sent to Amazon Textract (layout and tables, one paid request per page) with your AWS keys; the regions are converted into a PDFix layout template.
 - `tag` removes the existing tags and tags the PDF from that template; `template` saves the template JSON (without a PDFix license on purpose, trial mode does not change the template).
 - Section headers become `H1` (Textract gives no levels), table header cells `TH`, figures with text get it as alternate text.
-- **Checks before processing:** output extension (11) and folder (12), input (13), zoom (14), then the PDFix license and opening the PDF (password 34), all before any page is sent to Amazon.
+- **Checks before processing:** params file (15), output extension (11) and folder (12), input (13), zoom (14), then the PDFix license and opening the PDF (password 34), all before any page is sent to Amazon.
 
 ## Exit codes
 
@@ -79,6 +97,7 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 | 12 | Output folder does not exist |
 | 13 | Input file must be an existing PDF document |
 | 14 | Zoom level must be between 1.0 and 4.0 |
+| 15 | Missing or invalid parameters |
 | 20 | Failed to initialize PDFix SDK |
 | 21 | Failed to activate PDFix SDK account |
 | 22 | Failed to authorize PDFix SDK account |
@@ -95,11 +114,13 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest <comman
 
 ## Examples
 
+Both examples read the AWS keys from `params.json` in the mounted folder (see [Params JSON](#params-json)).
+
 Tag a PDF:
 
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest \
-  tag --aws_id "${AWS_ID}" --aws_secret "${AWS_SECRET}" --aws_region "${AWS_REGION}" \
+  tag --params /data/params.json \
   --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" \
   -i /data/input.pdf -o /data/output.pdf
 ```
@@ -108,7 +129,7 @@ Create a layout template JSON:
 
 ```bash
 docker run --rm -v "$(pwd)":/data -w /data pdfix/autotag-textract:latest \
-  template --aws_id "${AWS_ID}" --aws_secret "${AWS_SECRET}" --aws_region "${AWS_REGION}" \
+  template --params /data/params.json \
   -i /data/document.pdf -o /data/template.json
 ```
 

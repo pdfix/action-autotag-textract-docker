@@ -5,6 +5,7 @@ EC_ARG_OUTPUT_EXTENSION: int = 11
 EC_ARG_OUTPUT_FOLDER_NOT_EXISTS: int = 12
 EC_ARG_INPUT_NOT_PDF: int = 13
 EC_ARG_ZOOM: int = 14
+EC_ARG_PARAMS: int = 15
 
 EC_PDFIX_INITIALIZE: int = 20
 EC_PDFIX_ACTIVATION_FAILED: int = 21
@@ -28,6 +29,7 @@ MESSAGE_ARG_OUTPUT_NOT_JSON: str = "Output file must be JSON file."
 MESSAGE_ARG_OUTPUT_FOLDER_NOT_EXISTS: str = "Output folder does not exist."
 MESSAGE_ARG_INPUT_NOT_PDF: str = "Input file must be an existing PDF document."
 MESSAGE_ARG_ZOOM: str = "Zoom level must be between 1.0 and 4.0."
+MESSAGE_ARG_PARAMS: str = "Missing or invalid parameters."
 
 MESSAGE_PDFIX_INITIALIZE: str = "Failed to initialize PDFix SDK."
 MESSAGE_PDFIX_ACTIVATION_FAILED: str = "Failed to activate PDFix SDK account."
@@ -65,6 +67,11 @@ class ArgumentException(ExpectedException):
 class ArgumentZoomException(ArgumentException):
     def __init__(self) -> None:
         super().__init__(MESSAGE_ARG_ZOOM, EC_ARG_ZOOM)
+
+
+class ArgumentParamsException(ArgumentException):
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"{MESSAGE_ARG_PARAMS} {detail}", EC_ARG_PARAMS)
 
 
 class ArgumentOutputExtensionException(ArgumentException):

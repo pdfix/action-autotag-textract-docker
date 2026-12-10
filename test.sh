@@ -42,6 +42,16 @@ if [ -d "$(pwd)/$TEMPORARY_DIRECTORY" ]; then
 fi
 mkdir -p $(pwd)/$TEMPORARY_DIRECTORY
 
+# Params file as PDFix Desktop writes it (the AWS keys stay in the temporary folder)
+cat > $TEMPORARY_DIRECTORY/params.json << EOF
+[
+    {"name": "aws_id", "value": "$AWS_ID"},
+    {"name": "aws_secret", "value": "$AWS_SECRET"},
+    {"name": "aws_region", "value": "$AWS_REGION"},
+    {"name": "zoom", "value": "2.0"}
+]
+EOF
+
 info "List files in /usr/autotag"
 docker run --rm $PLATFORM -v $(pwd):/data -w /data --entrypoint ls $DOCKER_IMAGE /usr/autotag/
 
@@ -64,7 +74,7 @@ else
 fi
 
 info "Test #03: Run autotag"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE tag --aws_id "$AWS_ID" --aws_secret "$AWS_SECRET" --aws_region "$AWS_REGION" -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality-tagged.pdf > /dev/null
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE tag --params $TEMPORARY_DIRECTORY/params.json -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality-tagged.pdf > /dev/null
 if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/air_quality-tagged.pdf" ]; then
     success "passed"
 else
@@ -73,7 +83,7 @@ else
 fi
 
 info "Test #04: Run create template"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE template --aws_id "$AWS_ID" --aws_secret "$AWS_SECRET" --aws_region "$AWS_REGION" -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality.json > /dev/null
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE template --params $TEMPORARY_DIRECTORY/params.json -i examples/air_quality.pdf -o $TEMPORARY_DIRECTORY/air_quality.json > /dev/null
 if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/air_quality.json" ]; then
     success "passed"
 else
@@ -83,6 +93,7 @@ fi
 
 info "Cleaning up temporary files from tests"
 rm -f $TEMPORARY_DIRECTORY/config.json
+rm -f $TEMPORARY_DIRECTORY/params.json
 rm -f $TEMPORARY_DIRECTORY/air_quality-tagged.pdf
 rm -f $TEMPORARY_DIRECTORY/air_quality.json
 rmdir $(pwd)/$TEMPORARY_DIRECTORY
